@@ -117,6 +117,10 @@ All figures are exported in both 300 DPI `.png` and vector `.svg` under `results
 | Offline Tuticorin 8,760 h profile, fault traces, EKF sensor noise | `synthetic-disturbance` | Generated deterministically with fixed NumPy RNG seeds |
 | Optional benchtop telemetry proxy (no pressurized H₂) | `benchtop-hil` | Not attached in this simulation release (ESP32 + BMP280 + DS18B20 planned proxy) |
 
+## Relation to Earlier Work
+
+Within the same repository portfolio, [`pem-electrolyzer-lcoh-india`](https://github.com/25ch004-Anbu/pem-electrolyzer-lcoh-india) models single-stack PEM polarization and stylized three-city LCOH screening (Jodhpur, Bhuj, Chennai). `hydrosafe-twin` extends that baseline to a 4-stack Tuticorin plant with transient H₂-in-O₂ crossover holdup, Darcy pinhole faults, chemical-plus-cycling membrane thinning feedback, an EKF hidden-state observer, standby pressure equalization, CasADi IPOPT optimal dispatch, and four stress-fault scenarios.
+
 ## Repository Layout
 
 - `src/hydrosafe/`: physics, EKF, supervisory controller, LCOH calculator, and CLI modules.
