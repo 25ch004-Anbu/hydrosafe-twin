@@ -1,0 +1,50 @@
+# Baseline 4-stack 1 MW-class PEM electrolyzer plant configuration
+# Site reference: Thoothukudi (Tuticorin), Tamil Nadu, India (8.7642 N, 78.1348 E)
+# Provenance: literature-parameter (electrochemistry/transport), public-external-data
+# climate anchor (Tuticorin GHI ~5.3 kWh/m2/day), [PARAMETER_ASSUMPTION] for BoP/cost midpoints.
+
+plant:
+  name: tuticorin_pem_4stack
+  n_stacks: 4
+  site_latitude_deg: 8.7642
+  site_longitude_deg: 78.1348
+  timezone: Asia/Kolkata
+  nominal_pv_mw: 1.05
+
+stack:
+  n_cells: 140
+  cell_area_m2: 0.05           # 500 cm^2 active area per cell
+  i_min_a_cm2: 0.0
+  i_nom_a_cm2: 2.0             # 1000 A nominal per stack (~250 kW)
+  i_max_a_cm2: 2.2
+  delta_m0_m: 1.78e-4          # Nafion 117 nominal wet thickness (178 um)
+  delta_m_eol_fraction: 0.60   # Replace stack if thickness falls below 60% of nominal
+  lambda_hydration: 22.0       # Liquid-water-equilibrated PFSA membrane
+  p_cathode_bar: 30.0
+  p_cathode_min_bar: 10.0
+  p_anode_bar: 1.0
+  t_init_k: 348.15             # 75 C warm standby / operating start
+  t_cool_nominal_k: 327.15     # 54 C cooling water inlet
+  t_max_k: 363.15              # 90 C thermal safety limit
+  c_th_j_k: 4.5e5              # Lumped stack + water-loop heat capacity [J/K]
+  ua_cool_w_k: 2500.0          # Heat exchanger conductance [W/K]
+  ua_amb_w_k: 60.0             # Insulated cabinet ambient loss [W/K]
+  v_sep_m3: 0.025              # Anode O2 separator gas headspace [m^3]
+
+safety:
+  h2_in_o2_alarm_mol_frac: 0.020    # 2.0 mol% industrial alarm
+  h2_in_o2_lel_mol_frac: 0.040      # 4.0 mol% lower explosion limit
+  h2_in_o2_target_mol_frac: 0.017   # Supervisory setpoint margin below alarm
+  max_purge_mol_s: 0.06             # Peak N2 anode purge capacity per stack [mol/s]
+  max_ramp_a_s: 150.0               # Current ramp limit per stack [A/s]
+
+economics:
+  inr_per_usd: 83.5
+  capex_inr_per_kw: 75000.0
+  stack_replacement_fraction: 0.40
+  fixed_om_fraction: 0.03
+  discount_rate: 0.08
+  plant_life_years: 20
+  solar_tariff_inr_per_kwh: 2.60
+  water_inr_per_kg_h2: 0.60
+  n2_purge_inr_per_mol: 0.55        # ~19.6 INR/kg N2 industrial bulk supply

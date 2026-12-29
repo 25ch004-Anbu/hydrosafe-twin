@@ -1,0 +1,50 @@
+{
+  "_comment": "Least-privilege MCP connector template for Antigravity. Copy to your local Antigravity MCP config, replace placeholders via environment variables, and never commit real tokens.",
+  "mcpServers": {
+    "filesystem": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "${PROJECT_ROOT}"
+      ],
+      "env": {
+        "DO_NOT_TRACK": "1"
+      },
+      "notes": "Scoped strictly to PROJECT_ROOT; do not grant access to $HOME or system directories."
+    },
+    "github": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-github"
+      ],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_PAT_SCOPED}",
+        "DO_NOT_TRACK": "1"
+      },
+      "notes": "Use a fine-grained PAT restricted to the single target repository with Contents + Pull Requests permissions only."
+    },
+    "fetch": {
+      "command": "uvx",
+      "args": [
+        "mcp-server-fetch"
+      ],
+      "env": {
+        "DO_NOT_TRACK": "1"
+      },
+      "notes": "Read-only documentation and public dataset metadata fetching (e.g., NREL NSRDB docs, SciPy docs)."
+    },
+    "context7": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@upstash/context7-mcp"
+      ],
+      "env": {
+        "DO_NOT_TRACK": "1"
+      },
+      "notes": "Version-accurate API documentation lookup for SciPy, NumPy, CasADi, and Pytest."
+    }
+  }
+}

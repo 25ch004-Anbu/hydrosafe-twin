@@ -1,0 +1,48 @@
+# Fault scenarios for HydroSafe-Twin safety and ablation verification
+# Provenance: synthetic-disturbance (bounding industrial stress cases)
+
+scenarios:
+  cloud_ramp_60pct_min:
+    description: "Abrupt >60%/min solar cloud drop from 90% to 12% nominal PV power over 45 s"
+    duration_s: 1800.0
+    dt_s: 2.0
+    t_amb_c: 34.0
+    t_cool_c: 54.0
+    ramp_start_s: 300.0
+    ramp_duration_s: 45.0
+    p_frac_initial: 0.90
+    p_frac_low: 0.12
+    recovery_start_s: 1000.0
+    recovery_duration_s: 60.0
+
+  chiller_trip:
+    description: "Complete cooling-loop heat-exchanger loss (UA_cool drops to 10% nominal) at 85% load"
+    duration_s: 1800.0
+    dt_s: 2.0
+    t_amb_c: 36.0
+    t_cool_c: 54.0
+    fault_start_s: 300.0
+    fault_end_s: 1200.0
+    ua_cool_multiplier: 0.10
+    p_frac_initial: 0.85
+
+  summer_ambient_45c:
+    description: "Indian summer peak ambient temperature of 45 C with reduced cooling margin"
+    duration_s: 3600.0
+    dt_s: 5.0
+    t_amb_c: 45.0
+    t_cool_c: 62.0
+    p_frac_initial: 0.95
+    p_frac_mid: 0.25
+    mid_start_s: 1500.0
+
+  membrane_pinhole_fault:
+    description: "Localized pinhole fault on stack 0 increasing effective Darcy permeability at t=300 s"
+    duration_s: 1800.0
+    dt_s: 2.0
+    t_amb_c: 34.0
+    t_cool_c: 54.0
+    fault_stack_index: 0
+    fault_start_s: 300.0
+    pinhole_factor: 6.0
+    p_frac_initial: 0.70
