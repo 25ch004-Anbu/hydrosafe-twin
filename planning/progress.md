@@ -28,3 +28,18 @@
   - **Gate 5 (Quality & Anti-AI):** `ruff check src tests benchmarks scripts` -> `All checks passed!`; `pytest -v --cov=hydrosafe` -> `21 passed`, `96%` coverage (`900/940` statements); banned-word scan across `src/`, `tests/`, `benchmarks/`, `scripts/`, `configs/`, and `README.md` -> `0` hits.
 - GitHub safety: NO remote configured and NO push executed (local-only workspace).
 - Visually inspected all 4 generated 300 DPI Matplotlib figures (`fig1`–`fig4`) via `read_file`; zero overlaps or clipped labels.
+
+## Session 2 — Completeness Audit & Missing Deliverables Closed (2026-12-29)
+- Audited full workspace for stubs, bare `except`s, unused dependencies, license/CI files, vector exports, and sensitivity bounds.
+- Added 6 missing deliverables:
+  - `LICENSE` (MIT).
+  - `.github/workflows/ci.yml` (pinned `@v4`/`@v5`, `permissions: contents: read`).
+  - `[project.scripts]` console entry point (`hydrosafe = "hydrosafe.cli:main"`) in `pyproject.toml`; verified `hydrosafe.exe --help`.
+  - `optimize_dispatch_casadi(...)` nonlinear constrained IPOPT multi-stack allocator in `src/hydrosafe/supervisory_controller.py` plus unit test in `tests/test_supervisory_safety.py`.
+  - Vector `.svg` exports alongside 300 DPI `.png` across all 5 figures (`fig1`–`fig5`).
+  - `benchmarks/run_sensitivity.py`, `results/sensitivity_summary.csv`, and `results/figures/fig5_sensitivity_tornado.{png,svg}` (visually inspected via `read_file`, zero overlaps).
+- Re-verified live: `ruff check` -> `All checks passed!`; `pytest -v --cov=hydrosafe` -> `22 passed`, `96%` coverage (`986/1028` statements).
+- Remaining items requiring external user inputs/hardware (not fabricated):
+  - Live NREL NSRDB CSV download (`scripts/download_nsrdb_india.py` needs user `NREL_API_KEY` and `NREL_EMAIL` in `.env`).
+  - Optional non-hazardous benchtop HIL proxy (ESP32 + BMP280 + DS18B20 hardware not attached).
+  - GitHub remote creation and push (held back per user instruction).

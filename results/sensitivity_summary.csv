@@ -1,0 +1,11 @@
+parameter,case,lcoh_inr_kg,lcoh_usd_kg,delta_lcoh_inr_kg,min_delta_m_um
+baseline,nominal,604.22,7.236,0.0,158.71
+k_chem_ref_m_s,0.5x,582.12,6.971,-22.1,160.21
+k_chem_ref_m_s,2.0x,649.35,7.777,45.13,155.36
+k_cyc_m_per_a,0.5x,549.09,6.576,-55.13,162.83
+k_cyc_m_per_a,2.0x,714.68,8.559,110.46,150.46
+capex_inr_per_kw,60k INR/kW,512.34,6.136,-91.88,158.71
+capex_inr_per_kw,90k INR/kW,696.21,8.338,91.99,158.71
+solar_tariff_inr_per_kwh,2.40 INR/kWh,593.64,7.109,-10.58,158.71
+solar_tariff_inr_per_kwh,2.80 INR/kWh,614.91,7.364,10.69,158.71
+rtc_hybrid_55pct_cf,55% CF @ 4.20 INR/kWh,428.76,5.135,-175.46,158.71

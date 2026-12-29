@@ -27,6 +27,7 @@
 - [x] Generate 300 DPI publication-grade figures in `results/figures/`
 
 ## Phase 5: Human-Craft Audit & Final Release
-- [x] Run `ruff check` (0 errors) and `pytest --cov=hydrosafe` (21/21 passed, 96% coverage)
+- [x] Run `ruff check` (0 errors) and `pytest --cov=hydrosafe` (22/22 passed, 96% coverage)
 - [x] Run full `docs/03_HUMAN_CRAFT_ANTI_AI_CHECKLIST.md` audit (0 banned AI words)
+- [x] Add `LICENSE`, `.github/workflows/ci.yml`, `hydrosafe` CLI script, CasADi IPOPT dispatch, SVG exports, and sensitivity sweep
 - [x] Write concise, technical `README.md` with explicit limitations and data provenance

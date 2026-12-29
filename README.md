@@ -22,8 +22,11 @@ uv pip install --python .venv\Scripts\python.exe --no-deps -e .
 .venv\Scripts\python.exe benchmarks\run_annual_ablation.py
 
 # Single-strategy headless CLI runs (optional --nsrdb-csv path/to/file.csv)
-.venv\Scripts\python.exe -m hydrosafe.cli --strategy hydrosafe_twin --out results/cli_annual.json
-.venv\Scripts\python.exe -m hydrosafe.cli --scenario membrane_pinhole_fault --strategy hydrosafe_twin
+.venv\Scripts\hydrosafe.exe --strategy hydrosafe_twin --out results/cli_annual.json
+.venv\Scripts\hydrosafe.exe --scenario membrane_pinhole_fault --strategy hydrosafe_twin
+
+# Parameter and hybrid-CF sensitivity analysis
+.venv\Scripts\python.exe benchmarks\run_sensitivity.py
 ```
 
 ## Governing Equations
@@ -46,8 +49,8 @@ uv pip install --python .venv\Scripts\python.exe --no-deps -e .
 5. **Hidden-state estimation** (`src/hydrosafe/state_observer.py`):
    A scaled 3-state EKF estimates $[\delta_m\ (\mu\text{m}),\ \Delta V_{\text{deg}}\ (\text{mV}),\ \text{pinhole\_factor}]$ from noisy measurements $[V_{\text{cell}}, T, y_{\text{H}_2,\text{O}_2}]$ ($\sigma_V = 2\text{ mV}$, $\sigma_T = 0.2\text{ K}$, $\sigma_y = 0.05\text{ mol\%}$) using central-difference Jacobians and Joseph-form covariance updates. Fusing $y_{\text{H}_2,\text{O}_2}$ separates ohmic thinning drop from irreversible voltage fade and pinhole leaks.
 
-6. **Supervisory control** (`src/hydrosafe/supervisory_controller.py`):
-   Compares `equal_load`, `static_curtailment` (fixed stack order, 35% floor, constant 30 bar, unpurged), and `hydrosafe_twin` (EKF health-weighted rotation, pinhole isolation, partial-load cathode pressure turndown, overnight standby equalization to 1 bar, thermal derating above 85 °C, ramp-rate limiting, and adaptive N₂ purge targeting 1.7 mol%).
+6. **Supervisory control and CasADi NLP dispatch** (`src/hydrosafe/supervisory_controller.py`):
+   Compares `equal_load`, `static_curtailment` (fixed stack order, 35% floor, constant 30 bar, unpurged), and `hydrosafe_twin` (EKF health-weighted rotation, pinhole isolation, partial-load cathode pressure turndown, overnight standby equalization to 1 bar, thermal derating above 85 °C, ramp-rate limiting, and adaptive N₂ purge targeting 1.7 mol%). Also provides `optimize_dispatch_casadi(...)`, a CasADi + IPOPT nonlinear constrained allocator optimizing per-stack current, cathode pressure, and purge rate against power balance and H₂-in-O₂ safety constraints.
 
 ## Benchmark Results
 
@@ -57,7 +60,7 @@ uv pip install --python .venv\Scripts\python.exe --no-deps -e .
 - 24-hour H₂ molar mass balance relative error: `1.716e-14` (`< 1e-8`)
 - 24-hour thermal energy balance relative error: `5.089e-16` (`< 1e-8`)
 - EKF hidden membrane thickness relative RMSE: `0.451%` (`< 5.0%`) under `σ_V = 2 mV`, `σ_T = 0.2 K`, `σ_y = 0.05 mol%`
-- Test suite and linter: `21 passed` (`96%` coverage), `ruff check` exit `0`, banned-word audit `0` hits
+- Test suite and linter: `22 passed` (`96%` coverage, including CasADi IPOPT dispatch), `ruff check` exit `0`, banned-word audit `0` hits
 
 ### Annual 8,760-Hour Ablation (Tuticorin Solar Profile, 5.271 kWh/m²/day Mean GHI)
 
@@ -82,12 +85,27 @@ Standalone solar-only operation yields ~21–22% capacity factor, so annualized 
 | `summer_ambient_45c` | 2.392 mol% (55 alarms) | 1.397 mol% (0 alarms) | 1.059 mol% (0 alarms) | 11.45 mol N₂ purge |
 | `membrane_pinhole_fault` | 2.643 mol% (750 alarms) | 2.643 mol% (750 alarms) | 1.682 mol% (0 alarms) | EKF detected leak and isolated stack 0 |
 
+### Parameter & Capacity-Factor Sensitivity (`benchmarks/run_sensitivity.py`)
+
+One-at-a-time bounds around the standalone solar HydroSafe-Twin baseline (`₹604.22/kg`, `$7.24/kg`, `min δ_m = 158.71 µm`):
+
+| Parameter | Case | LCOH [₹/kg] | LCOH [$/kg] | ΔLCOH [₹/kg] | Min δ_m [µm] |
+|---|---|---:|---:|---:|---:|
+| `k_chem_ref_m_s` | `0.5x` / `2.0x` | 582.12 / 649.35 | 6.97 / 7.78 | -22.10 / +45.13 | 160.21 / 155.36 |
+| `k_cyc_m_per_a` | `0.5x` / `2.0x` | 549.09 / 714.68 | 6.58 / 8.56 | -55.13 / +110.46 | 162.83 / 150.46 |
+| `capex_inr_per_kw` | `₹60k` / `₹90k/kW` | 512.34 / 696.21 | 6.14 / 8.34 | -91.88 / +91.99 | 158.71 / 158.71 |
+| `solar_tariff_inr_per_kwh` | `₹2.40` / `₹2.80/kWh` | 593.64 / 614.91 | 7.11 / 7.36 | -10.58 / +10.69 | 158.71 / 158.71 |
+| `rtc_hybrid_55pct_cf` | 55% CF @ `₹4.20/kWh` | 428.76 | 5.14 | -175.46 | 158.71 |
+
 ## Figures
+
+All figures are exported in both 300 DPI `.png` and vector `.svg` under `results/figures/`.
 
 ![Polarization and Crossover](results/figures/fig1_polarization_and_crossover.png)
 ![Fault Response Safety](results/figures/fig2_fault_response_safety.png)
 ![EKF Tracking](results/figures/fig3_ekf_tracking.png)
 ![Annual Ablation LCOH](results/figures/fig4_annual_ablation_lcoh.png)
+![Parameter Sensitivity Tornado](results/figures/fig5_sensitivity_tornado.png)
 
 ## Data Provenance
 
@@ -103,8 +121,9 @@ Standalone solar-only operation yields ~21–22% capacity factor, so annualized 
 
 - `src/hydrosafe/`: physics, EKF, supervisory controller, LCOH calculator, and CLI modules.
 - `configs/`: YAML plant (`tuticorin_pem_4stack.yaml`) and stress-scenario (`fault_scenarios.yaml`) definitions.
-- `tests/`: conservation closure, polarization/crossover parity, EKF tracking, and supervisory safety tests (21 tests, 96% coverage).
-- `benchmarks/run_annual_ablation.py`: reproducible ablation runner and 300 DPI plotting script.
+- `tests/`: conservation closure, polarization/crossover parity, EKF tracking, CasADi NLP feasibility, and supervisory safety tests (22 tests, 96% coverage).
+- `benchmarks/`: reproducible ablation (`run_annual_ablation.py`) and parameter sensitivity (`run_sensitivity.py`) runners generating PNG + SVG figures.
+- `.github/workflows/ci.yml`: offline CI workflow (`ruff check` + `pytest --cov=hydrosafe`, pinned actions, read-only permissions).
 - `scripts/`: Phase 0 environment audit (`verify_env_and_audit.py`) and optional NREL NSRDB fetcher (`download_nsrdb_india.py`).
 - `results/`: generated CSV/JSON summaries and Matplotlib PNG figures.
 

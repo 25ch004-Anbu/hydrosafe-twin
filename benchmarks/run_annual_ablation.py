@@ -94,6 +94,12 @@ def _configure_matplotlib() -> None:
     )
 
 
+def _save_fig(fig: plt.Figure, out_path: Path) -> None:
+    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+    fig.savefig(out_path.with_suffix(".svg"), bbox_inches="tight")
+    plt.close(fig)
+
+
 def _plot_fig1_polarization_crossover(params: StackParams, out_path: Path) -> None:
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.2, 4.5), dpi=300)
 
@@ -152,8 +158,7 @@ def _plot_fig1_polarization_crossover(params: StackParams, out_path: Path) -> No
         y=0.01,
     )
     fig.tight_layout(rect=(0, 0.04, 1, 1))
-    fig.savefig(out_path, dpi=300, bbox_inches="tight")
-    plt.close(fig)
+    _save_fig(fig, out_path)
 
 
 def _plot_fig2_fault_scenarios(
@@ -250,8 +255,7 @@ def _plot_fig2_fault_scenarios(
         y=0.01,
     )
     fig.tight_layout(rect=(0, 0.03, 1, 0.95))
-    fig.savefig(out_path, dpi=300, bbox_inches="tight")
-    plt.close(fig)
+    _save_fig(fig, out_path)
 
 
 def _plot_fig3_ekf_tracking(params: StackParams, out_path: Path) -> None:
@@ -352,8 +356,7 @@ def _plot_fig3_ekf_tracking(params: StackParams, out_path: Path) -> None:
         y=0.01,
     )
     fig.tight_layout(rect=(0, 0.04, 1, 1))
-    fig.savefig(out_path, dpi=300, bbox_inches="tight")
-    plt.close(fig)
+    _save_fig(fig, out_path)
 
 
 def _plot_fig4_annual_ablation(
@@ -413,8 +416,7 @@ def _plot_fig4_annual_ablation(
         y=0.01,
     )
     fig.tight_layout(rect=(0, 0.04, 1, 1))
-    fig.savefig(out_path, dpi=300, bbox_inches="tight")
-    plt.close(fig)
+    _save_fig(fig, out_path)
 
 
 def main() -> int:
