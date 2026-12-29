@@ -17,9 +17,22 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from hydrosafe.cell_electrochem import solve_current_for_power, stack_power_w
-from hydrosafe.crossover_safety import net_gas_production_mol_s, required_purge_for_target
-from hydrosafe.params import SafetyLimits, StackParams, StackState
+import casadi as ca
+
+from hydrosafe.cell_electrochem import (
+    nafion_conductivity_s_m,
+    nernst_reversible_potential,
+    solve_current_for_power,
+    stack_power_w,
+    water_vapor_pressure_pa,
+)
+from hydrosafe.crossover_safety import (
+    hydrogen_permeability_mol_m_s_pa,
+    net_gas_production_mol_s,
+    required_purge_for_target,
+    water_dynamic_viscosity_pa_s,
+)
+from hydrosafe.params import FARADAY, R_GAS, SafetyLimits, StackParams, StackState
 from hydrosafe.state_observer import StackEKF
 
 
@@ -318,4 +331,183 @@ def compute_dispatch(
         active,
         max(p_avail - used_w, 0.0),
         isolated,
+    )
+
+
+def optimize_dispatch_casadi(
+    target_power_w: float,
+    active_indices: list[int],
+    states: list[StackState],
+    params: StackParams,
+    safety: SafetyLimits,
+    *,
+    ekfs: list[StackEKF] | None = None,
+    min_load_fraction: float = 0.35,
+    crossover_weight: float = 4.0e7,
+    purge_weight: float = 6.0e5,
+) -> ControlCommand:
+    """Solve constrained nonlinear multi-stack dispatch via CasADi + IPOPT.
+
+    Optimizes stack currents ``I_k``, cathode pressures ``P_c,k``, and N2 purge
+    rates ``n_purge,k`` across ``active_indices`` to match ``target_power_w``
+    while minimizing electrical power, crossover flux penalty, and purge cost
+    subject to ``y_H2_O2 <= safety.h2_in_o2_target_mol_frac``.
+    """
+    n_stacks = len(states)
+    n_act = len(active_indices)
+    if n_act == 0 or target_power_w <= 0.0:
+        return ControlCommand(
+            [0.0] * n_stacks,
+            [params.p_anode_bar] * n_stacks,
+            [params.p_anode_bar] * n_stacks,
+            [0.0] * n_stacks,
+            [False] * n_stacks,
+            max(target_power_w, 0.0),
+            [False] * n_stacks,
+        )
+
+    i_var = ca.SX.sym("I", n_act)
+    p_c_var = ca.SX.sym("P_c", n_act)
+    purge_var = ca.SX.sym("purge", n_act)
+    x_sym = ca.vertcat(i_var, p_c_var, purge_var)
+
+    p_sum = 0.0
+    cost = 0.0
+    g_list: list[ca.SX] = []
+    lbg: list[float] = []
+    ubg: list[float] = []
+
+    i_nom_a_m2 = params.i_nom_a_cm2 * 1.0e4
+    target_y = safety.h2_in_o2_target_mol_frac
+
+    for pos, idx in enumerate(active_indices):
+        st = states[idx]
+        t_k = st.t_k
+        dm = ekfs[idx].delta_m_m if ekfs is not None else st.delta_m_m
+        dv = ekfs[idx].delta_v_deg_v if ekfs is not None else st.delta_v_deg_v
+        ph = ekfs[idx].pinhole_factor if ekfs is not None else st.pinhole_factor
+
+        cur = i_var[pos]
+        pc_bar = p_c_var[pos]
+        prg = purge_var[pos]
+        i_a_m2 = cur / params.cell_area_m2
+
+        # Smooth symbolic cell voltage mirroring cell_electrochem.py
+        e_rev0 = nernst_reversible_potential(t_k, params.p_cathode_bar, params.p_anode_bar)
+        p_vap = water_vapor_pressure_pa(t_k)
+        p_h2_dry_ref = max(params.p_cathode_bar * 1.0e5 - p_vap, 1.0e3)
+        p_h2_dry = ca.fmax(pc_bar * 1.0e5 - p_vap, 1.0e3)
+        e_rev = e_rev0 + (R_GAS * t_k / (2.0 * FARADAY)) * ca.log(p_h2_dry / p_h2_dry_ref)
+
+        inv_t_diff = 1.0 / t_k - 1.0 / params.t_kinetics_ref_k
+        i0_a = params.i0_anode_ref_a_m2 * float(
+            ca.exp(-(params.e_act_anode_j_mol / R_GAS) * inv_t_diff)
+        )
+        i0_c = params.i0_cathode_ref_a_m2 * float(
+            ca.exp(-(params.e_act_cathode_j_mol / R_GAS) * inv_t_diff)
+        )
+        eta_a = (R_GAS * t_k / (params.alpha_anode * FARADAY)) * ca.asinh(i_a_m2 / (2.0 * i0_a))
+        eta_c = (R_GAS * t_k / (params.alpha_cathode * FARADAY)) * ca.asinh(i_a_m2 / (2.0 * i0_c))
+        r_ohm = dm / nafion_conductivity_s_m(t_k, params.lambda_hydration) + params.r_contact_ohm_m2
+        eta_ohm = i_a_m2 * r_ohm
+        eta_conc = -(R_GAS * t_k / (2.0 * FARADAY)) * ca.log(
+            1.0 - ca.fmin(i_a_m2 / params.i_lim_a_m2, 0.99)
+        )
+        v_cell = e_rev + eta_a + eta_c + eta_ohm + eta_conc + dv
+        p_stk = params.n_cells * cur * v_cell
+        p_sum += p_stk
+
+        # Smooth symbolic H2/O2 crossover mirroring crossover_safety.py
+        eps_h2 = hydrogen_permeability_mol_m_s_pa(t_k, params)
+        supersat = 1.0 + params.supersat_coeff * (i_a_m2 / i_nom_a_m2)
+        j_diff = eps_h2 * (supersat * p_h2_dry) / dm
+        k_p_eff = params.k_p_intact_m2 + ph * params.k_p_pinhole_unit_m2
+        dp_pa = ca.fmax((pc_bar - params.p_anode_bar) * 1.0e5, 0.0)
+        mu_w = water_dynamic_viscosity_pa_s(t_k)
+        c_h2 = params.s_h2_ref_mol_m3_pa * supersat * p_h2_dry
+        j_conv = k_p_eff * (dp_pa / (mu_w * dm)) * c_h2
+        n_cross = (j_diff + j_conv) * params.total_area_m2
+
+        p_o2_dry = max(params.p_anode_bar * 1.0e5 - p_vap, 0.0)
+        n_o2_cross = (params.eps_o2_ratio * eps_h2 * p_o2_dry / dm) * params.total_area_m2
+        n_o2_net = params.n_cells * cur / (4.0 * FARADAY) - n_o2_cross
+
+        # Linearized crossover safety constraint: n_cross <= y_t / (1 - y_t) * (n_o2_net + purge)
+        safety_margin = n_cross - (target_y / (1.0 - target_y)) * (n_o2_net + prg)
+        g_list.append(safety_margin)
+        lbg.append(-ca.inf)
+        ubg.append(0.0)
+
+        # Penalize electrical power, crossover flux (drives thinning), and purge usage
+        cost += p_stk + crossover_weight * n_cross + purge_weight * prg
+
+    # Exact plant power tracking constraint
+    g_list.append(p_sum - target_power_w)
+    lbg.append(0.0)
+    ubg.append(0.0)
+
+    i_lo = min_load_fraction * params.i_nom_a
+    i_hi = params.i_max_a
+    lbx = (
+        [i_lo] * n_act
+        + [params.p_cathode_min_bar] * n_act
+        + [0.0] * n_act
+    )
+    ubx = (
+        [i_hi] * n_act
+        + [params.p_cathode_bar] * n_act
+        + [safety.max_purge_mol_s] * n_act
+    )
+    i_guess = min(max(target_power_w / (n_act * params.n_cells * 1.90), i_lo), i_hi)
+    x0 = [i_guess] * n_act + [0.5 * (params.p_cathode_bar + params.p_cathode_min_bar)] * n_act + [
+        0.002
+    ] * n_act
+
+    nlp = {"x": x_sym, "f": cost, "g": ca.vertcat(*g_list)}
+    opts = {
+        "print_time": False,
+        "ipopt.print_level": 0,
+        "ipopt.sb": "yes",
+        "ipopt.max_iter": 200,
+        "ipopt.tol": 1.0e-6,
+    }
+    solver = ca.nlpsol("hydrosafe_dispatch", "ipopt", nlp, opts)
+    sol = solver(x0=x0, lbx=lbx, ubx=ubx, lbg=lbg, ubg=ubg)
+    stats = solver.stats()
+    if not stats.get("success", False):
+        raise RuntimeError(
+            f"CasADi IPOPT dispatch failed ({stats.get('return_status', 'unknown')}) "
+            f"for target_power_w={target_power_w:.1f}"
+        )
+
+    x_opt = [float(v) for v in sol["x"].full().ravel()]
+    currents = [0.0] * n_stacks
+    p_c_list = [params.p_anode_bar] * n_stacks
+    n_purge_list = [0.0] * n_stacks
+    active = [False] * n_stacks
+    for pos, idx in enumerate(active_indices):
+        currents[idx] = x_opt[pos]
+        p_c_list[idx] = x_opt[n_act + pos]
+        n_purge_list[idx] = x_opt[2 * n_act + pos]
+        active[idx] = True
+
+    used_w = sum(
+        stack_power_w(
+            currents[i],
+            states[i].t_k,
+            states[i].delta_m_m,
+            params,
+            p_cathode_bar=p_c_list[i],
+            delta_v_deg_v=states[i].delta_v_deg_v,
+        )
+        for i in active_indices
+    )
+    return ControlCommand(
+        currents,
+        p_c_list,
+        [params.p_anode_bar] * n_stacks,
+        n_purge_list,
+        active,
+        max(target_power_w - used_w, 0.0),
+        [False] * n_stacks,
     )

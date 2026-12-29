@@ -108,3 +108,48 @@ def test_cli_fault_json(monkeypatch, tmp_path) -> None:
     assert cli_main() == 0
     payload = json.loads(out_json.read_text(encoding="utf-8"))
     assert payload["lel_samples_4pct"] == 0
+
+
+def test_casadi_optimal_dispatch_respects_crossover_and_power() -> None:
+    from hydrosafe.cell_electrochem import stack_power_w
+    from hydrosafe.crossover_safety import h2_in_o2_steady_state, net_gas_production_mol_s
+    from hydrosafe.params import StackState
+    from hydrosafe.supervisory_controller import optimize_dispatch_casadi
+
+    params, safety, _econ, _n_stacks = load_plant_config("configs/tuticorin_pem_4stack.yaml")
+    # Stack 0 aged/thinned, Stack 1 fresh -> optimizer should load Stack 1 higher or lower P_c
+    states = [
+        StackState(t_k=351.15, delta_m_m=130.0e-6, delta_v_deg_v=0.025),
+        StackState(t_k=351.15, delta_m_m=178.0e-6, delta_v_deg_v=0.0),
+    ]
+    target_w = 240_000.0
+    cmd = optimize_dispatch_casadi(target_w, [0, 1], states, params, safety)
+    used_w = sum(
+        stack_power_w(
+            cmd.currents_a[i],
+            states[i].t_k,
+            states[i].delta_m_m,
+            params,
+            p_cathode_bar=cmd.p_cathode_bar[i],
+            delta_v_deg_v=states[i].delta_v_deg_v,
+        )
+        for i in (0, 1)
+    )
+    assert abs(used_w - target_w) / target_w < 1.0e-3
+    for i in (0, 1):
+        rates = net_gas_production_mol_s(
+            cmd.currents_a[i],
+            states[i].t_k,
+            states[i].delta_m_m,
+            params,
+            p_cathode_bar=cmd.p_cathode_bar[i],
+        )
+        y_ss = h2_in_o2_steady_state(
+            rates["n_h2_cross_mol_s"], rates["n_o2_net_mol_s"], cmd.n_purge_mol_s[i]
+        )
+        assert y_ss <= safety.h2_in_o2_target_mol_frac + 1.0e-4
+    # Thicker stack absorbs more current or aged stack runs at lower cathode pressure
+    assert (
+        cmd.currents_a[1] >= cmd.currents_a[0]
+        or cmd.p_cathode_bar[0] <= cmd.p_cathode_bar[1]
+    )
