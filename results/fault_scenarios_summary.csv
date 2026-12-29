@@ -1,0 +1,13 @@
+scenario,strategy,peak_y_h2_o2_pct,peak_y_stack0_pct,peak_temp_c,alarm_samples_2pct,lel_samples_4pct,total_purge_mol
+cloud_ramp_60pct_min,equal_load,3.715,3.715,75.0,336,0,0.0
+cloud_ramp_60pct_min,static_curtailment,51.551,1.417,75.0,17,15,0.0
+cloud_ramp_60pct_min,hydrosafe_twin,1.509,1.509,75.04,0,0,4.6
+chiller_trip,equal_load,1.177,1.177,99.0,0,0,0.0
+chiller_trip,static_curtailment,1.177,1.177,99.0,0,0,0.0
+chiller_trip,hydrosafe_twin,1.483,1.482,88.01,0,0,160.74
+summer_ambient_45c,equal_load,2.392,2.392,83.69,55,0,0.0
+summer_ambient_45c,static_curtailment,1.397,1.397,83.69,0,0,0.0
+summer_ambient_45c,hydrosafe_twin,1.059,1.059,83.91,0,0,11.45
+membrane_pinhole_fault,equal_load,2.643,2.643,74.92,750,0,0.0
+membrane_pinhole_fault,static_curtailment,2.643,2.643,74.92,750,0,0.0
+membrane_pinhole_fault,hydrosafe_twin,1.682,1.682,75.99,0,0,89.94

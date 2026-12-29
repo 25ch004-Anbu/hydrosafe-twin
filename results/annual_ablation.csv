@@ -1,0 +1,4 @@
+strategy,provenance,annual_h2_kg,specific_energy_kwh_kg,curtailed_mwh,curtailed_pct,purge_n2_mol,purge_loss_pct,mean_stack_hours,std_stack_hours,min_delta_m_um,mean_delta_m_um,max_delta_v_mv,alarm_hours_2pct,lel_hours_4pct,peak_y_h2_o2_pct,peak_temp_c,capex_term_inr_kg,replacement_term_inr_kg,elec_term_inr_kg,opex_purge_water_inr_kg,lcoh_inr_kg,lcoh_usd_kg
+equal_load,synthetic-disturbance,35479.8,48.85,0.0,0.0,0.0,0.0,4380.0,0.0,153.66,158.53,48.85,1239,624,43.49,75.0,232.7,204.95,137.18,69.14,643.97,7.712
+static_curtailment,synthetic-disturbance,34392.1,49.38,33.11,1.91,0.0,0.0,3043.2,562.5,153.4,157.55,47.1,0,0,1.48,75.0,240.06,224.5,138.67,71.31,674.53,8.078
+hydrosafe_twin,synthetic-disturbance,34930.6,49.23,12.27,0.71,365256.0,4.03,3104.0,136.9,158.71,162.71,47.38,0,0,1.01,75.0,236.36,153.67,138.22,75.97,604.22,7.236
